@@ -735,7 +735,7 @@
     <string name="lbl_search_actors">Actors</string>
     <string name="lbl_search_music_videos">Music videos and karaoke</string>
     <string name="lbl_search_prompt">Type to search</string>
-    <string name="lbl_search_hint">Type at least 2 letters</string>
+    <string name="lbl_search_min_letters">Type at least 2 letters</string>
     <string name="lbl_search_searching">Searching…</string>
     <string name="lbl_search_failed">Search failed</string>
     <string name="lbl_search_none">Nothing found</string>

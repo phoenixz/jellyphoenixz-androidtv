@@ -158,7 +158,7 @@ class GridSearchFragment : Fragment() {
 		statusView = TextView(context).apply {
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
 			setTextColor(Color.LTGRAY)
-			text = getString(R.string.lbl_search_hint)
+			text = getString(R.string.lbl_search_min_letters)
 		}
 		right.addView(statusView)
 
@@ -242,7 +242,7 @@ class GridSearchFragment : Fragment() {
 		hasMore = false
 		loadingMore = false
 		if (term.length < 2) {
-			statusView.text = getString(R.string.lbl_search_hint)
+			statusView.text = getString(R.string.lbl_search_min_letters)
 			return
 		}
 		statusView.text = getString(R.string.lbl_search_searching)
