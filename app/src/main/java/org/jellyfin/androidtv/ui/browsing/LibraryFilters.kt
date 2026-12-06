@@ -23,13 +23,14 @@ import timber.log.Timber
 data class LibraryFilters(
 	val genres: List<String> = emptyList(),
 	val tag: String? = null,
+	val artist: String? = null,
 	val years: List<String> = emptyList(),
 	val minRating: Int? = null,
 	val only4k: Boolean = false,
 	val hide3d: Boolean = false,
 ) {
 	val isActive: Boolean
-		get() = genres.isNotEmpty() || tag != null || years.isNotEmpty() || minRating != null || only4k || hide3d
+		get() = genres.isNotEmpty() || tag != null || artist != null || years.isNotEmpty() || minRating != null || only4k || hide3d
 
 	fun toggle4k() = copy(only4k = !only4k)
 	fun toggle3d() = copy(hide3d = !hide3d)
@@ -46,6 +47,7 @@ data class LibraryFilters(
 	fun applyTo(request: GetItemsRequest): GetItemsRequest = request.copy(
 		genres = genres.ifEmpty { null },
 		tags = tag?.let { listOf(it) },
+		artists = artist?.let { listOf(it) },
 		years = yearValues().ifEmpty { null },
 		minCommunityRating = minRating?.toDouble(),
 		is4k = if (only4k) true else null,
@@ -56,6 +58,7 @@ data class LibraryFilters(
 	fun describe(): String = buildList {
 		if (genres.isNotEmpty()) add(genres.joinToString(", "))
 		if (tag != null) add("#$tag")
+		if (artist != null) add(artist)
 		if (years.isNotEmpty()) add(years.joinToString(", "))
 		if (minRating != null) add("$minRating+")
 		if (only4k) add("4K")

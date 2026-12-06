@@ -27,6 +27,7 @@ import org.jellyfin.androidtv.ui.AlphaPickerView
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.artistsApi
 import org.jellyfin.sdk.api.client.extensions.filterApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -114,6 +115,44 @@ object LibraryFilterDialogs {
 			selected = current.tag,
 			withSearch = true,
 		) { picked -> callback.onChanged(current.copy(tag = picked)) }
+
+	fun interface ArtistsLoaded {
+		fun onLoaded(artists: List<String>)
+	}
+
+	/** Sven: artist names of a (music video) library, one request, names only. */
+	@JvmStatic
+	fun loadArtists(owner: LifecycleOwner, context: Context, api: ApiClient, parentId: UUID, callback: ArtistsLoaded) {
+		owner.lifecycleScope.launch {
+			runCatching {
+				withContext(Dispatchers.IO) {
+					api.artistsApi.getArtists(parentId = parentId, enableImages = false, enableTotalRecordCount = false).content.items
+				}
+			}.fold(
+				onSuccess = { items ->
+					val artists = items.mapNotNull { it.name?.takeIf { name -> name.isNotBlank() } }
+						.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+					Timber.i("LibraryFilterDialogs: %d artists", artists.size)
+					callback.onLoaded(artists)
+				},
+				onFailure = { error ->
+					Timber.e(error, "LibraryFilterDialogs: failed to load artists")
+					Toast.makeText(context, R.string.msg_filter_values_failed, Toast.LENGTH_LONG).show()
+				}
+			)
+		}
+	}
+
+	@JvmStatic
+	fun pickArtist(context: Context, artists: List<String>, current: LibraryFilters, callback: FiltersChanged) =
+		showSinglePicker(
+			context = context,
+			title = context.getString(R.string.lbl_filter_artist),
+			allLabel = context.getString(R.string.lbl_filter_all_artists),
+			names = artists,
+			selected = current.artist,
+			withSearch = true,
+		) { picked -> callback.onChanged(current.copy(artist = picked)) }
 
 	@JvmStatic
 	fun pickYears(context: Context, years: List<Int>, current: LibraryFilters, callback: FiltersChanged) {

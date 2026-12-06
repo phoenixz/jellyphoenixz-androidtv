@@ -4,6 +4,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -91,6 +93,18 @@ private fun MainToolbar(
 			.focusRestorer(focusRequester)
 			.focusGroup(),
 		start = {
+			// Sven: JellyPhoenixz logo at the top left of the home screen
+			androidx.compose.foundation.layout.Row(
+				verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+			) {
+			androidx.compose.foundation.Image(
+				painter = androidx.compose.ui.res.painterResource(R.drawable.app_logo),
+				contentDescription = androidx.compose.ui.res.stringResource(R.string.app_name),
+				modifier = Modifier
+					.padding(end = 16.dp)
+					.height(36.dp)
+					.aspectRatio(306f / 72f),
+			)
 			ToolbarButtons {
 				val userImagePainter = rememberAsyncImagePainter(userImage)
 				val userImageState by userImagePainter.state.collectAsState()
@@ -122,6 +136,7 @@ private fun MainToolbar(
 				NowPlayingComposable(
 					onFocusableChange = {},
 				)
+			}
 			}
 		},
 		center = {

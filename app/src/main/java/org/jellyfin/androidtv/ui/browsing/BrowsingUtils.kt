@@ -330,6 +330,12 @@ object BrowsingUtils {
 					recursive = true,
 				)
 
+				// Sven: music video libraries (music videos, karaoke) open as a flat grid of all videos
+				CollectionType.MUSICVIDEOS -> baseRequest.copy(
+					includeItemTypes = setOf(BaseItemKind.MUSIC_VIDEO),
+					recursive = true,
+				)
+
 				else -> baseRequest
 			}
 		}

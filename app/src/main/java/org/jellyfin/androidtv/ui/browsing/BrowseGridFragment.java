@@ -152,6 +152,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mPosterSizeSetting = libraryPreferences.get(LibraryPreferences.Companion.getPosterSize());
         mImageType = libraryPreferences.get(LibraryPreferences.Companion.getImageType());
         mGridDirection = libraryPreferences.get(LibraryPreferences.Companion.getGridDirection());
+        if (isMusicVideoLibrary()) mGridDirection = GridDirection.VERTICAL; // Sven: never side scrolling here
         mCardFocusScale = getResources().getFraction(R.fraction.card_scale_focus, 1, 1);
 
         if (mGridDirection.equals(GridDirection.VERTICAL))
@@ -586,6 +587,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         PosterSize posterSizeSetting = libraryPreferences.get(LibraryPreferences.Companion.getPosterSize());
         ImageType imageType = libraryPreferences.get(LibraryPreferences.Companion.getImageType());
         GridDirection gridDirection = libraryPreferences.get(LibraryPreferences.Companion.getGridDirection());
+        if (isMusicVideoLibrary()) gridDirection = GridDirection.VERTICAL; // Sven
 
         if (mImageType != imageType || mPosterSizeSetting != posterSizeSetting || mGridDirection != gridDirection || mDirty) {
             determiningPosterSize = true;
@@ -727,6 +729,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     // Sven: library filters
     private ImageButton mGenreButton;
     private ImageButton mTagButton;
+    private ImageButton mArtistButton; // Sven: music video libraries only
+    private List<String> mArtistValues = null;
     private ImageButton mYearButton;
     private ImageButton mRatingButton;
     private ImageButton m4kButton;
@@ -783,6 +787,10 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                     LibraryFilterDialogs.pickGenres(requireContext(), mGenreValues, mLibraryFilters, this::applyLibraryFilters)));
             mTagButton = addToolButton(R.drawable.ic_tag, R.string.lbl_filter_tag, size, v -> withFilterValues(() ->
                     LibraryFilterDialogs.pickTag(requireContext(), mTagValues, mLibraryFilters, this::applyLibraryFilters)));
+            if (isMusicVideoLibrary()) {
+                mArtistButton = addToolButton(R.drawable.ic_artist, R.string.lbl_filter_artist, size, v -> withArtistValues(() ->
+                        LibraryFilterDialogs.pickArtist(requireContext(), mArtistValues, mLibraryFilters, this::applyLibraryFilters)));
+            }
             mYearButton = addToolButton(R.drawable.ic_calendar, R.string.lbl_filter_year, size, v -> withFilterValues(() ->
                     LibraryFilterDialogs.pickYears(requireContext(), mYearValues, mLibraryFilters, this::applyLibraryFilters)));
             mRatingButton = addToolButton(R.drawable.ic_star, R.string.lbl_filter_rating, size, v ->
@@ -915,11 +923,30 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         );
     }
 
+    // Sven: music videos and karaoke libraries
+    private boolean isMusicVideoLibrary() {
+        return mFolder != null && mFolder.getCollectionType() == org.jellyfin.sdk.model.api.CollectionType.MUSICVIDEOS;
+    }
+
+    // Sven: load artist names once per screen, then run the action
+    private void withArtistValues(Runnable action) {
+        if (mArtistValues != null) {
+            action.run();
+            return;
+        }
+        LibraryFilterDialogs.loadArtists(getViewLifecycleOwner(), requireContext(), api.getValue(), mParentId, artists -> {
+            if (binding == null) return;
+            mArtistValues = artists;
+            action.run();
+        });
+    }
+
     // Sven: highlight active filter buttons; Clear stays visible but is disabled without filters
     private void updateFilterButtons() {
         if (mGenreButton == null) return;
         mGenreButton.setActivated(!mLibraryFilters.getGenres().isEmpty());
         mTagButton.setActivated(mLibraryFilters.getTag() != null);
+        if (mArtistButton != null) mArtistButton.setActivated(mLibraryFilters.getArtist() != null);
         mYearButton.setActivated(!mLibraryFilters.getYears().isEmpty());
         mRatingButton.setActivated(mLibraryFilters.getMinRating() != null);
         m4kButton.setActivated(mLibraryFilters.getOnly4k());

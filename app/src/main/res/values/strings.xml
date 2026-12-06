@@ -726,6 +726,8 @@
     <string name="lbl_preset_name">Preset name</string>
     <string name="lbl_preset_delete">Delete preset \'%1$s\'?</string>
     <string name="msg_preset_saved">Preset \'%1$s\' saved</string>
+    <string name="lbl_filter_artist">Artist</string>
+    <string name="lbl_filter_all_artists">All artists</string>
     <string name="lbl_similar_movies">Similar movies</string>
     <string name="lbl_similar_shows">Similar shows</string>
     <string name="msg_similar_loading">Still looking for similar titles…</string>
