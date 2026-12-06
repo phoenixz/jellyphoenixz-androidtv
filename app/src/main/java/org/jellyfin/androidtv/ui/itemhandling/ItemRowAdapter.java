@@ -4,6 +4,7 @@ import static org.koin.java.KoinJavaComponent.inject;
 
 import android.content.Context;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.HeaderItem;
@@ -447,6 +448,18 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
                 }
                 break;
         }
+    }
+
+    // Sven: library filters (genre / tag / year / rating / 4K / 3D), applied by the server
+    public void setLibraryFilters(@NonNull org.jellyfin.androidtv.ui.browsing.LibraryFilters filters) {
+        if (mQuery != null) {
+            mQuery = filters.applyTo(mQuery);
+        }
+    }
+
+    // Sven: current items query (including all filters), used for the random pick
+    public @Nullable GetItemsRequest getItemsQuery() {
+        return mQuery;
     }
 
     protected void removeRow() {

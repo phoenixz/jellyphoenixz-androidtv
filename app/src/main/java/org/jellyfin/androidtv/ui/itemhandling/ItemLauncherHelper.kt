@@ -32,12 +32,8 @@ object ItemLauncherHelper {
 	}
 
 	suspend fun getUserViewDestination(item: BaseItemDto): Destination.Fragment = when (item.collectionType) {
-		CollectionType.MOVIES, CollectionType.TVSHOWS -> {
-			val preferencesRepository by KoinJavaComponent.inject<PreferencesRepository>(PreferencesRepository::class.java)
-			val preferences = preferencesRepository.loadLibraryPreferences(requireNotNull(item.displayPreferencesId))
-			if (preferences[LibraryPreferences.enableSmartScreen]) Destinations.librarySmartScreen(item)
-			else Destinations.libraryBrowser(item, null)
-		}
+		// Sven: movies and shows always open the poster grid (smart screen removed)
+		CollectionType.MOVIES, CollectionType.TVSHOWS -> Destinations.libraryBrowser(item, null)
 
 		CollectionType.MUSIC, CollectionType.LIVETV -> Destinations.librarySmartScreen(item)
 		else -> Destinations.libraryBrowser(item, null)

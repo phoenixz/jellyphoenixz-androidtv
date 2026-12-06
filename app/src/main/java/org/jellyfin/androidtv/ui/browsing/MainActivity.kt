@@ -127,6 +127,20 @@ class MainActivity : FragmentActivity() {
 	private fun onKeyEvent(keyCode: Int, event: KeyEvent?): Boolean = supportFragmentManager.fragments
 		.any { it.onKeyEvent(keyCode, event) }
 
+	// Sven: treat Esc on a keyboard (and in the emulator) exactly like the remote's Back button
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+			return super.dispatchKeyEvent(
+				KeyEvent(
+					event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_BACK,
+					event.repeatCount, event.metaState, event.deviceId, event.scanCode,
+					event.flags, event.source,
+				)
+			)
+		}
+		return super.dispatchKeyEvent(event)
+	}
+
 	override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean =
 		onKeyEvent(keyCode, event) || super.onKeyDown(keyCode, event)
 

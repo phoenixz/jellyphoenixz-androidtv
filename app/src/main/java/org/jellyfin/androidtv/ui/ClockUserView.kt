@@ -1,6 +1,9 @@
 package org.jellyfin.androidtv.ui
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.view.KeyEvent
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.widget.RelativeLayout
@@ -37,6 +40,15 @@ class ClockUserView @JvmOverloads constructor(
 		binding.home.setOnClickListener {
 			navigationRepository.reset(Destinations.home, clearHistory = true)
 		}
+
+		// Sven: back arrow sends the standard Android Back key, exactly like the remote
+		binding.back.setOnClickListener {
+			var ctx: Context? = context
+			while (ctx is ContextWrapper && ctx !is Activity) ctx = ctx.baseContext
+			val activity = ctx as? Activity ?: return@setOnClickListener
+			activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+			activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+		}
 	}
 
 	private fun updateClockVisibility() {
@@ -50,5 +62,6 @@ class ClockUserView @JvmOverloads constructor(
 		}
 
 		binding.home.isVisible = !isVideoPlayer
+		binding.back.isVisible = !isVideoPlayer
 	}
 }

@@ -66,6 +66,7 @@ import org.jellyfin.sdk.model.api.ItemSortBy;
 import org.jellyfin.sdk.model.api.SortOrder;
 
 import java.text.MessageFormat;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -118,6 +119,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private final Lazy<ItemLauncher> itemLauncher = inject(ItemLauncher.class);
     private final Lazy<KeyProcessor> keyProcessor = inject(KeyProcessor.class);
     private final Lazy<ApiClient> api = inject(ApiClient.class);
+    private final Lazy<org.jellyfin.androidtv.ui.navigation.NavigationRepository> navigationRepository = inject(org.jellyfin.androidtv.ui.navigation.NavigationRepository.class); // Sven
 
     private int mCardsScreenEst = 0;
     private int mCardsScreenStride = 0;
@@ -146,6 +148,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mParentId = mFolder.getId();
         mainTitle = mFolder.getName();
         libraryPreferences = preferencesRepository.getValue().getLibraryPreferences(Objects.requireNonNull(mFolder.getDisplayPreferencesId()));
+        mLibraryFilters = LibraryFilters.load(libraryPreferences); // Sven
         mPosterSizeSetting = libraryPreferences.get(LibraryPreferences.Companion.getPosterSize());
         mImageType = libraryPreferences.get(LibraryPreferences.Companion.getImageType());
         mGridDirection = libraryPreferences.get(LibraryPreferences.Companion.getGridDirection());
@@ -326,7 +329,13 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             text += " " + getString(R.string.lbl_starting_with) + " " + mAdapter.getStartLetter();
         }
 
-        text += " " + getString(R.string.lbl_from) + " '" + folderName + "' " + getString(R.string.lbl_sorted_by) + " " + getSortOption(mAdapter.getSortBy()).name;
+        // Sven: active filters
+        if (mLibraryFilters.isActive()) {
+            text += " (" + mLibraryFilters.describe() + ")";
+        }
+
+        text += " " + getString(R.string.lbl_from) + " '" + folderName + "' " + getString(R.string.lbl_sorted_by) + " " + getSortOption(mAdapter.getSortBy()).name
+                + (mAdapter.getSortOrder() == SortOrder.DESCENDING ? " \u25BC" : " \u25B2"); // Sven: direction
 
         binding.statusText.setText(text);
     }
@@ -693,6 +702,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             }
         });
         mAdapter.setFilters(filters);
+        mAdapter.setLibraryFilters(mLibraryFilters); // Sven
 
         updateAdapter();
     }
@@ -702,7 +712,9 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             buildAdapter();
         }
 
-        mAdapter.setSortBy(getSortOption(libraryPreferences.get(LibraryPreferences.Companion.getSortBy())));
+        // Sven: saved sort field AND saved direction
+        SortOption savedSort = getSortOption(libraryPreferences.get(LibraryPreferences.Companion.getSortBy()));
+        mAdapter.setSortBy(new SortOption(savedSort.name, savedSort.value, libraryPreferences.get(LibraryPreferences.Companion.getSortOrder())));
         mAdapter.Retrieve();
     }
 
@@ -712,12 +724,26 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private ImageButton mFavoriteButton;
     private ImageButton mLetterButton;
 
+    // Sven: library filters
+    private ImageButton mGenreButton;
+    private ImageButton mTagButton;
+    private ImageButton mYearButton;
+    private ImageButton mRatingButton;
+    private ImageButton m4kButton;
+    private ImageButton m3dButton;
+    private ImageButton mClearButton;
+    private LibraryFilters mLibraryFilters = new LibraryFilters();
+    private List<String> mGenreValues = null;
+    private List<String> mTagValues = null;
+    private List<Integer> mYearValues = null;
+
     private void updateDisplayPrefs() {
         CoroutineUtils.runOnLifecycle(getLifecycle(), (coroutineScope, continuation) -> {
             libraryPreferences.set(LibraryPreferences.Companion.getFilterFavoritesOnly(), mAdapter.getFilters().isFavoriteOnly());
             libraryPreferences.set(LibraryPreferences.Companion.getFilterUnwatchedOnly(), mAdapter.getFilters().isUnwatchedOnly());
             libraryPreferences.set(LibraryPreferences.Companion.getSortBy(), mAdapter.getSortBy());
-            libraryPreferences.set(LibraryPreferences.Companion.getSortOrder(), getSortOption(mAdapter.getSortBy()).order);
+            libraryPreferences.set(LibraryPreferences.Companion.getSortOrder(), mAdapter.getSortOrder()); // Sven: chosen direction
+            LibraryFilters.store(libraryPreferences, mLibraryFilters); // Sven
             return libraryPreferences.commit(continuation);
         });
     }
@@ -733,29 +759,49 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mSortButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                //Create sort menu
-                PopupMenu sortMenu = new PopupMenu(getActivity(), binding.toolBar, Gravity.END);
-                for (Map.Entry<Integer, SortOption> entry : sortOptions.entrySet()) {
-                    MenuItem item = sortMenu.getMenu().add(0, entry.getKey(), entry.getKey(), entry.getValue().name);
-                    item.setChecked(entry.getValue().value.equals(libraryPreferences.get(LibraryPreferences.Companion.getSortBy())));
+                // Sven: two column sort dialog (field | ascending / descending)
+                List<LibraryFilterDialogs.SortEntry> entries = new java.util.ArrayList<>();
+                for (int i = 0; i < sortOptions.size(); i++) {
+                    SortOption option = sortOptions.get(i);
+                    if (option != null) entries.add(new LibraryFilterDialogs.SortEntry(option.name, option.value, option.order));
                 }
-                sortMenu.getMenu().setGroupCheckable(0, true, true);
-                sortMenu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
-                    @Override
-                    public boolean onMenuItemClick(MenuItem item) {
-                        mAdapter.setSortBy(Objects.requireNonNull(sortOptions.get(item.getItemId())));
-                        mAdapter.Retrieve();
-                        item.setChecked(true);
-                        updateDisplayPrefs();
-                        return true;
-                    }
+                LibraryFilterDialogs.pickSort(requireContext(), entries, mAdapter.getSortBy(), mAdapter.getSortOrder(), (sortBy, sortOrder) -> {
+                    SortOption option = getSortOption(sortBy);
+                    mAdapter.setSortBy(new SortOption(option.name, option.value, sortOrder));
+                    mAdapter.Retrieve();
+                    updateDisplayPrefs();
                 });
-                sortMenu.show();
             }
         });
         mSortButton.setContentDescription(getString(R.string.lbl_sort_by));
 
         binding.toolBar.addView(mSortButton);
+
+        // Sven: filter buttons (all filters run on the server)
+        if (mRowDef.getQueryType() == QueryType.Items) {
+            mGenreButton = addToolButton(R.drawable.ic_masks, R.string.lbl_filter_genre, size, v -> withFilterValues(() ->
+                    LibraryFilterDialogs.pickGenres(requireContext(), mGenreValues, mLibraryFilters, this::applyLibraryFilters)));
+            mTagButton = addToolButton(R.drawable.ic_tag, R.string.lbl_filter_tag, size, v -> withFilterValues(() ->
+                    LibraryFilterDialogs.pickTag(requireContext(), mTagValues, mLibraryFilters, this::applyLibraryFilters)));
+            mYearButton = addToolButton(R.drawable.ic_calendar, R.string.lbl_filter_year, size, v -> withFilterValues(() ->
+                    LibraryFilterDialogs.pickYears(requireContext(), mYearValues, mLibraryFilters, this::applyLibraryFilters)));
+            mRatingButton = addToolButton(R.drawable.ic_star, R.string.lbl_filter_rating, size, v ->
+                    LibraryFilterDialogs.pickRating(requireContext(), mLibraryFilters, this::applyLibraryFilters));
+            m4kButton = addToolButton(R.drawable.ic_4k, R.string.lbl_filter_4k, size, v ->
+                    applyLibraryFilters(mLibraryFilters.toggle4k()));
+            m3dButton = addToolButton(R.drawable.ic_3d_off, R.string.lbl_filter_hide_3d, size, v ->
+                    applyLibraryFilters(mLibraryFilters.toggle3d()));
+            addToolButton(R.drawable.ic_shuffle, R.string.lbl_filter_random, size, v -> {
+                if (mAdapter.getItemsQuery() == null) return;
+                LibraryFilterDialogs.openRandom(getViewLifecycleOwner(), requireContext(), api.getValue(), navigationRepository.getValue(), mAdapter.getItemsQuery());
+            });
+            addToolButton(R.drawable.ic_bookmark, R.string.lbl_presets, size, v ->
+                    LibraryFilterDialogs.showPresets(requireContext(), getViewLifecycleOwner(), libraryPreferences, mLibraryFilters, this::applyLibraryFilters));
+            mClearButton = addToolButton(R.drawable.ic_filter_off, R.string.lbl_filter_clear, size, v -> {
+                if (mLibraryFilters.isActive()) applyLibraryFilters(new LibraryFilters());
+            });
+            updateFilterButtons();
+        }
 
         if (mRowDef.getQueryType() == QueryType.Items) {
             mUnwatchedButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
@@ -832,6 +878,65 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             binding.toolBar.addView(mSettingsButton);
             BrowseGridFragmentHelperKt.addSettings(BrowseGridFragment.this, binding.settings, mFolder.getId(), mFolder.getDisplayPreferencesId(), settingsVisible);
         }
+    }
+
+    // Sven: small icon button in the toolbar
+    private ImageButton addToolButton(int icon, int description, int size, View.OnClickListener listener) {
+        ImageButton button = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
+        button.setImageResource(icon);
+        button.setMaxHeight(size);
+        button.setAdjustViewBounds(true);
+        button.setContentDescription(getString(description));
+        button.setOnClickListener(listener);
+        binding.toolBar.addView(button);
+        return button;
+    }
+
+    // Sven: load genre / tag / year names once per screen, then run the action
+    private void withFilterValues(Runnable action) {
+        if (mGenreValues != null && mTagValues != null && mYearValues != null) {
+            action.run();
+            return;
+        }
+
+        LibraryFilterDialogs.loadValues(
+                getViewLifecycleOwner(),
+                requireContext(),
+                api.getValue(),
+                mParentId,
+                mRowDef.getQuery() != null ? mRowDef.getQuery().getIncludeItemTypes() : null,
+                (genres, tags, years) -> {
+                    if (binding == null) return;
+                    mGenreValues = genres;
+                    mTagValues = tags;
+                    mYearValues = years;
+                    action.run();
+                }
+        );
+    }
+
+    // Sven: highlight active filter buttons; Clear stays visible but is disabled without filters
+    private void updateFilterButtons() {
+        if (mGenreButton == null) return;
+        mGenreButton.setActivated(!mLibraryFilters.getGenres().isEmpty());
+        mTagButton.setActivated(mLibraryFilters.getTag() != null);
+        mYearButton.setActivated(!mLibraryFilters.getYears().isEmpty());
+        mRatingButton.setActivated(mLibraryFilters.getMinRating() != null);
+        m4kButton.setActivated(mLibraryFilters.getOnly4k());
+        m3dButton.setActivated(mLibraryFilters.getHide3d());
+        boolean active = mLibraryFilters.isActive();
+        mClearButton.setEnabled(active);
+        mClearButton.setAlpha(active ? 1f : 0.35f);
+    }
+
+    // Sven: apply new filters, remember them for this library and reload the grid from the start
+    private void applyLibraryFilters(LibraryFilters filters) {
+        mLibraryFilters = filters;
+        updateFilterButtons();
+        mCurrentItem = null;
+        mAdapter.setLibraryFilters(filters);
+        mAdapter.Retrieve();
+        updateDisplayPrefs();
     }
 
     class JumplistPopup {

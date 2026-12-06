@@ -85,16 +85,6 @@ fun SettingsLibrariesDisplayScreen(itemId: UUID, displayPreferencesId: String) {
 			)
 		}
 
-		if (allowViewSelection) item {
-			var enableSmartScreen by rememberPreference(libraryPreferences, LibraryPreferences.enableSmartScreen)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.enable_smart_view)) },
-				trailingContent = { Checkbox(checked = enableSmartScreen) },
-				captionContent = { Text(stringResource(R.string.enable_smart_view_description)) },
-				onClick = { enableSmartScreen = !enableSmartScreen },
-				modifier = Modifier.focusKey("enable_smart_view")
-			)
-		}
+		// Sven: smart screen option removed, movies and shows always open the poster grid
 	}
 }

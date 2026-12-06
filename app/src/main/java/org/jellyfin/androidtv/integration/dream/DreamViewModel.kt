@@ -107,6 +107,7 @@ class DreamViewModel(
 						sortBy = listOf(ItemSortBy.RANDOM),
 						limit = batchSize,
 						imageTypes = listOf(ImageType.BACKDROP),
+						fields = listOf(org.jellyfin.sdk.model.api.ItemFields.GENRES), // Sven: needed to skip horror
 						maxOfficialRating = if (maxParentalRating == -1) null else maxParentalRating.toString(),
 						hasParentalRating = if (requireParentalRating) true else null,
 					)
@@ -126,6 +127,7 @@ class DreamViewModel(
 			} else {
 				for (item in items) {
 					if (item.itemBackdropImages.isEmpty()) continue
+					if (isHiddenFromScreensaver(item)) continue // Sven: no R rated and no horror
 					val showcase = item.asLibraryShowcase() ?: continue
 					emit(showcase)
 					delay(emitDelay)
@@ -133,6 +135,21 @@ class DreamViewModel(
 			}
 		}
 	}.cancellable()
+
+	// Sven: the screensaver never shows R rated (or stricter) titles, nor horror titles
+	private val screensaverBlockedRatings = setOf(
+		"R", "NC-17", "X", "XXX", "TV-MA", "18A", "18", "18+", "A", "R18", "R18+", "NC17",
+	)
+
+	private fun isHiddenFromScreensaver(item: BaseItemDto): Boolean {
+		if (item.genres.orEmpty().any { it.equals("Horror", ignoreCase = true) }) return true
+		val rating = item.officialRating?.trim()?.uppercase() ?: return false
+		// strip a country prefix such as "CA-" or "FSK-", but keep ratings like "PG-13", "NC-17" and "TV-MA"
+		val core = if (Regex("^[A-Z]{2,3}-").containsMatchIn(rating) &&
+			!rating.startsWith("TV-") && !rating.startsWith("NC-") && !rating.startsWith("PG-")
+		) rating.substringAfter('-') else rating
+		return core in screensaverBlockedRatings || rating in screensaverBlockedRatings
+	}
 
 	private suspend fun BaseItemDto.asLibraryShowcase(): DreamContent.LibraryShowcase? = withContext(Dispatchers.IO) {
 		val logoUrl = itemImages[ImageType.LOGO]?.getUrl(api)

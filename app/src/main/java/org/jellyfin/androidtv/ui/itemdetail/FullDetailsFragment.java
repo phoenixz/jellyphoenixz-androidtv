@@ -556,9 +556,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                     addItemRow(adapter, chapterAdapter, 2, getString(R.string.lbl_chapters));
                 }
 
-                //Similar
-                ItemRowAdapter similarMoviesAdapter = new ItemRowAdapter(requireContext(), BrowsingUtils.createSimilarItemsRequest(mBaseItem.getId()), QueryType.SimilarMovies, new CardPresenter(), adapter);
-                addItemRow(adapter, similarMoviesAdapter, 5, getString(R.string.lbl_more_like_this));
+                addSimilarRows(adapter); // Sven: similar titles grid at the bottom (lazy)
 
                 addInfoRows(adapter);
                 break;
@@ -570,9 +568,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                     addItemRow(adapter, castAdapter, 0, getString(R.string.lbl_cast_crew));
                 }
 
-                //Similar
-                ItemRowAdapter similarTrailerAdapter = new ItemRowAdapter(requireContext(), BrowsingUtils.createSimilarItemsRequest(mBaseItem.getId()), QueryType.SimilarMovies, new CardPresenter(), adapter);
-                addItemRow(adapter, similarTrailerAdapter, 4, getString(R.string.lbl_more_like_this));
+                addSimilarRows(adapter); // Sven: similar titles grid at the bottom (lazy)
                 addInfoRows(adapter);
                 break;
             case PERSON:
@@ -611,8 +607,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                     addItemRow(adapter, seriesCastAdapter, 3, getString(R.string.lbl_cast_crew));
                 }
 
-                ItemRowAdapter similarAdapter = new ItemRowAdapter(requireContext(), BrowsingUtils.createSimilarItemsRequest(mBaseItem.getId()), QueryType.SimilarSeries, new CardPresenter(), adapter);
-                addItemRow(adapter, similarAdapter, 4, getString(R.string.lbl_more_like_this));
+                addSimilarRows(adapter); // Sven: similar titles grid at the bottom (lazy)
                 break;
 
             case EPISODE:
@@ -868,6 +863,17 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             });
 
             mDetailsOverviewRow.addAction(trailerButton);
+        }
+
+        // Sven: More like this (full screen poster grid)
+        if (mBaseItem.getType() == BaseItemKind.MOVIE || mBaseItem.getType() == BaseItemKind.SERIES) {
+            TextUnderButton similarButton = TextUnderButton.create(requireContext(), R.drawable.ic_grid, buttonSize, 0, getString(R.string.lbl_more_like_this), new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    scrollToSimilar(); // Sven: jump down to the similar titles grid
+                }
+            });
+            mDetailsOverviewRow.addAction(similarButton);
         }
 
         if (mProgramInfo != null && Utils.canManageRecordings(KoinJavaComponent.<UserRepository>get(UserRepository.class).getCurrentUser().getValue())) {
@@ -1207,7 +1213,61 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             } else {
                 mCurrentItem = (BaseRowItem) item;
             }
+
+            // Sven: first row of the similar grid reached, load the remaining rows
+            if (row != null && row == mSimilarFirstRow) loadMoreSimilarRows();
         }
+    }
+
+    // Sven: similar titles as a grid at the bottom of the page (rows of 6, loaded lazily)
+    private static final int SIMILAR_PER_ROW = 6;
+    private static final int SIMILAR_MAX = 100;
+    private ListRow mSimilarFirstRow = null;
+    private List<List<BaseItemDto>> mSimilarPendingRows = null;
+    private boolean mSimilarLoaded = false;
+
+    private void addSimilarRows(MutableObjectAdapter<Row> adapter) {
+        mSimilarFirstRow = null;
+        mSimilarPendingRows = null;
+        mSimilarLoaded = false;
+        final BaseItemDto source = mBaseItem;
+        org.jellyfin.sdk.api.client.ApiClient apiClient = KoinJavaComponent.<org.jellyfin.sdk.api.client.ApiClient>get(org.jellyfin.sdk.api.client.ApiClient.class);
+        SimilarItemsFinder.load(getViewLifecycleOwner(), apiClient, source, SIMILAR_MAX, results -> {
+            mSimilarLoaded = true;
+            if (mRowsAdapter != adapter || results.isEmpty() || !isAdded()) return;
+            List<List<BaseItemDto>> rows = new ArrayList<>();
+            for (int i = 0; i < results.size(); i += SIMILAR_PER_ROW) {
+                rows.add(new ArrayList<>(results.subList(i, Math.min(i + SIMILAR_PER_ROW, results.size()))));
+            }
+            String title = getString(source.getType() == BaseItemKind.SERIES ? R.string.lbl_similar_shows : R.string.lbl_similar_movies);
+            mSimilarFirstRow = addStaticItemsRow(adapter, rows.get(0), title);
+            mSimilarPendingRows = rows.size() > 1 ? new ArrayList<>(rows.subList(1, rows.size())) : null;
+        });
+    }
+
+    private ListRow addStaticItemsRow(MutableObjectAdapter<Row> adapter, List<BaseItemDto> items, String title) {
+        ItemRowAdapter rowAdapter = new ItemRowAdapter(requireContext(), items, new CardPresenter(), adapter, true);
+        ListRow row = new ListRow(new HeaderItem(title), rowAdapter);
+        adapter.add(row);
+        rowAdapter.setRow(row);
+        rowAdapter.Retrieve();
+        return row;
+    }
+
+    private void loadMoreSimilarRows() {
+        if (mSimilarPendingRows == null || mRowsAdapter == null) return;
+        List<List<BaseItemDto>> pending = mSimilarPendingRows;
+        mSimilarPendingRows = null;
+        for (List<BaseItemDto> items : pending) addStaticItemsRow(mRowsAdapter, items, "");
+    }
+
+    private void scrollToSimilar() {
+        if (mSimilarFirstRow == null || mRowsAdapter == null) {
+            android.widget.Toast.makeText(requireContext(), mSimilarLoaded ? R.string.msg_similar_none : R.string.msg_similar_loading, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int index = mRowsAdapter.indexOf(mSimilarFirstRow);
+        if (index >= 0) mRowsFragment.setSelectedPosition(index, true);
     }
 
     private View.OnClickListener markWatchedListener = new View.OnClickListener() {

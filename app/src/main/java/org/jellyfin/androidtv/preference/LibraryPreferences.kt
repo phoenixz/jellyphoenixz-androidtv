@@ -6,6 +6,7 @@ import org.jellyfin.androidtv.constant.PosterSize
 import org.jellyfin.androidtv.preference.store.DisplayPreferencesStore
 import org.jellyfin.preference.booleanPreference
 import org.jellyfin.preference.enumPreference
+import org.jellyfin.preference.stringPreference
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
@@ -30,5 +31,9 @@ class LibraryPreferences(
 		// Item sorting
 		val sortBy = enumPreference("SortBy", ItemSortBy.SORT_NAME)
 		val sortOrder = enumPreference("SortOrder", SortOrder.ASCENDING)
+
+		// Sven: genre / tag / year / rating / 4K / 3D filters (JSON) and saved filter presets (JSON)
+		val svenFilters = stringPreference("SvenFilters", "")
+		val svenFilterPresets = stringPreference("SvenFilterPresets", "")
 	}
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name_release" translatable="false" tools:ignore="UnusedResources">Jellyfin</string>
-    <string name="app_name_debug" translatable="false" tools:ignore="UnusedResources">Jellyfin Debug</string>
+    <string name="app_name_release" translatable="false" tools:ignore="UnusedResources">JellyPhoenixz</string>
+    <string name="app_name_debug" translatable="false" tools:ignore="UnusedResources">JellyPhoenixz Debug</string>
     <string name="video_error_unknown_error">Failed to load video</string>
     <string name="loading">Loading…</string>
     <string name="btn_cancel">Cancel</string>
@@ -699,4 +699,35 @@
     <string name="truehd">TrueHD</string>
     <string name="eac3_atmos">DD+ Atmos</string>
     <string name="truehd_atmos">TrueHD Atmos</string>
+    <!-- Sven: JellyPhoenixz additions -->
+    <string name="lbl_back">Back</string>
+    <string name="lbl_filter_genre">Genre</string>
+    <string name="lbl_filter_tag">Tag</string>
+    <string name="lbl_filter_year">Year</string>
+    <string name="lbl_filter_rating">Minimum rating</string>
+    <string name="lbl_filter_any_rating">Any rating</string>
+    <string name="lbl_filter_4k">4K only</string>
+    <string name="lbl_filter_hide_3d">Hide 3D</string>
+    <string name="lbl_filter_random">Random title</string>
+    <string name="lbl_filter_clear">Clear filters</string>
+    <string name="lbl_filter_all_tags">All tags</string>
+    <string name="lbl_filter_search">Search</string>
+    <string name="lbl_filter_apply">Apply</string>
+    <string name="lbl_filter_clear_selection">Clear</string>
+    <string name="lbl_filter_count">%1$d of %2$d</string>
+    <string name="lbl_filter_selected_count">%1$d selected (of %2$d)</string>
+    <string name="msg_filter_values_failed">Could not load filter values from the server</string>
+    <string name="lbl_sort_ascending">Ascending</string>
+    <string name="lbl_sort_descending">Descending</string>
+    <string name="lbl_presets">Filter presets</string>
+    <string name="lbl_preset_save">Save current filters as preset…</string>
+    <string name="lbl_preset_save_disabled">Save current filters (no filters active)</string>
+    <string name="lbl_preset_hint">Select a preset to apply it. Press Menu on a preset to delete it.</string>
+    <string name="lbl_preset_name">Preset name</string>
+    <string name="lbl_preset_delete">Delete preset \'%1$s\'?</string>
+    <string name="msg_preset_saved">Preset \'%1$s\' saved</string>
+    <string name="lbl_similar_movies">Similar movies</string>
+    <string name="lbl_similar_shows">Similar shows</string>
+    <string name="msg_similar_loading">Still looking for similar titles…</string>
+    <string name="msg_similar_none">No similar titles found</string>
 </resources>
