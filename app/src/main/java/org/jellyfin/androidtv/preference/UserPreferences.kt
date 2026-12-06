@@ -211,6 +211,9 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 */
 		var seriesThumbnailsEnabled = booleanPreference("pref_enable_series_thumbnails", true)
 
+		/** Sven: JellyPhoenixz startup intro animation and sound */
+		var svenIntroEnabled = booleanPreference("sven_intro_enabled", true)
+
 		/**
 		 * Maximum days since last watch to show an item in next up.
 		 * Set to 0 to disable (no cutoff).

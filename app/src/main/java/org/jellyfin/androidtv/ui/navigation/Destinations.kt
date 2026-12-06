@@ -33,8 +33,9 @@ import java.util.UUID
 object Destinations {
 	// General
 	val home = fragmentDestination<HomeFragment>()
-	fun search(query: String? = null) = fragmentDestination<SearchFragment> {
-		putString(SearchFragment.EXTRA_QUERY, query)
+	// Sven: Netflix style search (keyboard left, results grid right)
+	fun search(query: String? = null) = fragmentDestination<org.jellyfin.androidtv.ui.search.GridSearchFragment> {
+		putString(org.jellyfin.androidtv.ui.search.GridSearchFragment.EXTRA_QUERY, query)
 	}
 
 	// Browsing

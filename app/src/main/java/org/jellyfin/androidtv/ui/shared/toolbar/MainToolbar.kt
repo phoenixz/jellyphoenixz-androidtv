@@ -103,7 +103,7 @@ private fun MainToolbar(
 				modifier = Modifier
 					.padding(end = 16.dp)
 					.height(36.dp)
-					.aspectRatio(306f / 72f),
+					.aspectRatio(237f / 72f),
 			)
 			ToolbarButtons {
 				val userImagePainter = rememberAsyncImagePainter(userImage)

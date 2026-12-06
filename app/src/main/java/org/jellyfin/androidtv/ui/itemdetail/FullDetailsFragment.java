@@ -58,6 +58,8 @@ import org.jellyfin.androidtv.ui.browsing.BrowsingUtils;
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem;
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher;
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem;
+import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem;
+import org.jellyfin.androidtv.ui.GridButton;
 import org.jellyfin.androidtv.ui.itemhandling.ItemRowAdapter;
 import org.jellyfin.androidtv.ui.livetv.TvManager;
 import org.jellyfin.androidtv.ui.navigation.Destinations;
@@ -1203,6 +1205,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                                   RowPresenter.ViewHolder rowViewHolder, Row row) {
 
             if (!(item instanceof BaseRowItem)) return;
+            if (row != null && row == mSimilarPlaceholderRow) return; // Sven: loading card
             itemLauncher.getValue().launch((BaseRowItem) item, (ItemRowAdapter) ((ListRow) row).getAdapter(), requireContext());
         }
     }
@@ -1217,25 +1220,24 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 mCurrentItem = (BaseRowItem) item;
             }
 
-            // Sven: approaching the similar grid (row above it, or the grid itself): load the remaining rows
-            if (row != null && mSimilarFirstRow != null && mRowsAdapter != null) {
-                int selected = mRowsAdapter.indexOf(row);
-                int first = mRowsAdapter.indexOf(mSimilarFirstRow);
-                if (first >= 0 && selected >= first - 1) loadMoreSimilarRows();
-            }
+            // Sven: landed on the first line of the similar grid: load the remaining lines
+            if (row != null && row == mSimilarFirstRow) loadMoreSimilarRows();
         }
     }
 
     // Sven: similar titles as a full width grid at the bottom of the page.
-    // The search starts as soon as the item is known. The first line is shown as soon as the page
-    // rows exist. The other lines are added one line at a time once the focus reaches the row above.
+    // The search starts as soon as the item is known. The first line is added when the page rows are
+    // built (a loading card first if the server is still busy). The other lines load when you land on it.
     private static final int SIMILAR_MAX = 100;
     private ListRow mSimilarFirstRow = null;
+    private ListRow mSimilarPlaceholderRow = null;
     private List<BaseItemDto> mSimilarResults = null;
     private UUID mSimilarForId = null;
     private boolean mSimilarLoaded = false;
     private MutableObjectAdapter<Row> mSimilarWantedIn = null;
     private boolean mSimilarRestAdded = false;
+    private int mSimilarPerRow = 0;
+    private int mSimilarCardHeightDp = 0;
     private final Handler mSimilarHandler = new Handler(android.os.Looper.getMainLooper());
 
     private void startSimilarSearch(BaseItemDto item) {
@@ -1257,80 +1259,103 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
     private void addSimilarRows(MutableObjectAdapter<Row> adapter) {
         mSimilarFirstRow = null;
+        mSimilarPlaceholderRow = null;
         mSimilarRestAdded = false;
         mSimilarWantedIn = adapter;
         startSimilarSearch(mBaseItem);
-        if (mSimilarLoaded) showFirstSimilarRow(adapter);
+        if (mSimilarLoaded) {
+            showFirstSimilarRow(adapter);
+        } else {
+            // the server is still working: show the section with a loading card so it is never skipped
+            ItemRowAdapter loading = new ItemRowAdapter(requireContext(), new ArrayList<BaseItemDto>(), new CardPresenter(), adapter, true);
+            loading.add(new GridButtonBaseRowItem(new GridButton(0, getString(R.string.lbl_similar_loading_card))));
+            mSimilarPlaceholderRow = new ListRow(new HeaderItem(similarTitle()), loading);
+            adapter.add(mSimilarPlaceholderRow);
+            loading.setRow(mSimilarPlaceholderRow);
+        }
     }
 
-    // Estimate how many cards fit on one line; corrected by measuring the real row in loadMoreSimilarRows
-    private int estimateSimilarPerRow() {
-        int width = getResources().getDisplayMetrics().widthPixels;
-        return Math.max(4, Math.round(width / 150f));
+    private String similarTitle() {
+        return getString(mBaseItem != null && mBaseItem.getType() == BaseItemKind.SERIES ? R.string.lbl_similar_shows : R.string.lbl_similar_movies);
+    }
+
+    // Cards per line and card height so a line fills the full width, on any screen size or aspect ratio.
+    // Uses the position of an existing row on screen; falls back to the default row margins.
+    private void computeSimilarLayout() {
+        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
+        float density = metrics.density;
+        int screen = metrics.widthPixels;
+        int start = Math.round(48 * density);
+        int spacing = Math.round(16 * density);
+        for (int i = 0; i < mRowsAdapter.size(); i++) {
+            if (!(mRowsAdapter.get(i) instanceof ListRow)) continue;
+            RowPresenter.ViewHolder vh = mRowsFragment.getRowViewHolder(i);
+            if (!(vh instanceof ListRowPresenter.ViewHolder)) continue;
+            androidx.leanback.widget.HorizontalGridView grid = ((ListRowPresenter.ViewHolder) vh).getGridView();
+            if (grid == null || grid.getWidth() == 0) continue;
+            int[] location = new int[2];
+            grid.getLocationOnScreen(location);
+            start = location[0] + grid.getPaddingLeft();
+            if (grid.getHorizontalSpacing() > 0) spacing = grid.getHorizontalSpacing();
+            break;
+        }
+        int available = Math.max(screen / 2, screen - 2 * start); // same margin left and right
+        int minCard = Math.round(100 * density); // default poster card width
+        int perRow = Math.max(1, (available + spacing) / (minCard + spacing));
+        float cardWidth = (available - (perRow - 1) * spacing) / (float) perRow;
+        mSimilarPerRow = perRow;
+        mSimilarCardHeightDp = (int) Math.floor(cardWidth * 0.98f / density * 1.5f); // posters are 2:3
     }
 
     private void showFirstSimilarRow(MutableObjectAdapter<Row> adapter) {
-        mSimilarWantedIn = null;
-        if (mRowsAdapter != adapter || !isAdded() || mSimilarResults == null || mSimilarResults.isEmpty()) return;
-        if (mSimilarFirstRow != null) return;
-        int perRow = Math.min(estimateSimilarPerRow(), mSimilarResults.size());
-        String title = getString(mBaseItem != null && mBaseItem.getType() == BaseItemKind.SERIES ? R.string.lbl_similar_shows : R.string.lbl_similar_movies);
-        mSimilarFirstRow = addStaticItemsRow(adapter, new ArrayList<>(mSimilarResults.subList(0, perRow)), title);
+        if (mRowsAdapter != adapter || !isAdded() || mSimilarResults == null || mSimilarFirstRow != null) return;
+        View rowsView = mRowsFragment.getView();
+        Runnable build = () -> {
+            if (mRowsAdapter != adapter || !isAdded() || mSimilarFirstRow != null) return;
+            mSimilarWantedIn = null;
+            int placeholderIndex = mSimilarPlaceholderRow != null ? adapter.indexOf(mSimilarPlaceholderRow) : -1;
+            if (mSimilarResults.isEmpty()) {
+                if (placeholderIndex >= 0) adapter.removeAt(placeholderIndex, 1);
+                mSimilarPlaceholderRow = null;
+                return;
+            }
+            computeSimilarLayout();
+            int count = Math.min(mSimilarPerRow, mSimilarResults.size());
+            ListRow row = createSimilarRow(adapter, mSimilarResults.subList(0, count), similarTitle());
+            if (placeholderIndex >= 0) adapter.set(placeholderIndex, row);
+            else adapter.add(row);
+            mSimilarPlaceholderRow = null;
+            mSimilarFirstRow = row;
+        };
+        // wait one layout pass so the rows above can be measured
+        if (rowsView != null) rowsView.post(build);
+        else build.run();
     }
 
-    private ListRow addStaticItemsRow(MutableObjectAdapter<Row> adapter, List<BaseItemDto> items, String title) {
-        ItemRowAdapter rowAdapter = new ItemRowAdapter(requireContext(), items, new CardPresenter(), adapter, true);
+    private ListRow createSimilarRow(MutableObjectAdapter<Row> adapter, List<BaseItemDto> items, String title) {
+        ItemRowAdapter rowAdapter = new ItemRowAdapter(requireContext(), new ArrayList<BaseItemDto>(),
+                new CardPresenter(true, org.jellyfin.androidtv.constant.ImageType.POSTER, mSimilarCardHeightDp), adapter, true);
+        for (BaseItemDto item : items) rowAdapter.add(new BaseItemDtoBaseRowItem(item, false, true));
         ListRow row = new ListRow(new HeaderItem(title), rowAdapter);
-        adapter.add(row);
         rowAdapter.setRow(row);
-        rowAdapter.Retrieve();
         return row;
-    }
-
-    // Measure the real number of cards that fit on a line, using the first similar row when it is laid out
-    private int measureSimilarPerRow() {
-        int fallback = estimateSimilarPerRow();
-        int index = mRowsAdapter.indexOf(mSimilarFirstRow);
-        if (index < 0) return fallback;
-        RowPresenter.ViewHolder vh = mRowsFragment.getRowViewHolder(index);
-        if (!(vh instanceof ListRowPresenter.ViewHolder)) return fallback;
-        androidx.leanback.widget.HorizontalGridView grid = ((ListRowPresenter.ViewHolder) vh).getGridView();
-        if (grid == null || grid.getChildCount() == 0 || grid.getWidth() == 0) return fallback;
-        int cardWidth = grid.getChildAt(0).getWidth();
-        if (cardWidth <= 0) return fallback;
-        int spacing = grid.getHorizontalSpacing();
-        int available = grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight();
-        return Math.max(1, (available + spacing) / (cardWidth + spacing));
     }
 
     private void loadMoreSimilarRows() {
         if (mSimilarRestAdded || mSimilarFirstRow == null || mRowsAdapter == null || mSimilarResults == null) return;
         mSimilarRestAdded = true;
-
-        // correct the first line to the measured width
-        int perRow = measureSimilarPerRow();
-        ItemRowAdapter firstAdapter = (ItemRowAdapter) mSimilarFirstRow.getAdapter();
-        int shown = firstAdapter.size();
-        if (perRow < shown) {
-            firstAdapter.removeAt(perRow, shown - perRow);
-        } else if (perRow > shown) {
-            for (int i = shown; i < Math.min(perRow, mSimilarResults.size()); i++) {
-                firstAdapter.add(new BaseItemDtoBaseRowItem(mSimilarResults.get(i)));
-            }
-        }
-
-        // add the remaining lines one at a time so scrolling never stalls
         final MutableObjectAdapter<Row> adapter = mRowsAdapter;
         final List<List<BaseItemDto>> lines = new ArrayList<>();
-        for (int i = perRow; i < mSimilarResults.size(); i += perRow) {
-            lines.add(new ArrayList<>(mSimilarResults.subList(i, Math.min(i + perRow, mSimilarResults.size()))));
+        for (int i = mSimilarPerRow; i < mSimilarResults.size(); i += mSimilarPerRow) {
+            lines.add(new ArrayList<>(mSimilarResults.subList(i, Math.min(i + mSimilarPerRow, mSimilarResults.size()))));
         }
+        // one line at a time so scrolling never stalls
         for (int i = 0; i < lines.size(); i++) {
             final List<BaseItemDto> line = lines.get(i);
             mSimilarHandler.postDelayed(() -> {
                 if (mRowsAdapter != adapter || !isAdded()) return;
-                addStaticItemsRow(adapter, line, "");
-            }, 40L * (i + 1));
+                adapter.add(createSimilarRow(adapter, line, ""));
+            }, 30L * (i + 1));
         }
     }
 

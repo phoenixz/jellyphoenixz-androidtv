@@ -9,7 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_above="@+id/statusText"
-        android:layout_below="@+id/infoRow"
+        android:layout_below="@+id/toolBar"
         android:layout_alignParentStart="true"
         android:layout_marginTop="4dp"
         android:layout_marginBottom="0dp" />
@@ -39,11 +39,12 @@
         android:id="@+id/infoRow"
         android:layout_toStartOf="@+id/clock"/>
 
+    <!-- Sven: toolbar on its own line under the info row, as wide as its buttons, so no button is ever cut off -->
     <LinearLayout
         android:id="@+id/toolBar"
-        android:layout_width="250dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_below="@+id/title"
+        android:layout_below="@+id/infoRow"
         android:layout_alignParentEnd="true"
         android:layout_marginTop="4dp"
         android:layout_marginEnd="40dp"

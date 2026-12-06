@@ -952,7 +952,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         m4kButton.setActivated(mLibraryFilters.getOnly4k());
         m3dButton.setActivated(mLibraryFilters.getHide3d());
         boolean active = mLibraryFilters.isActive();
-        mClearButton.setEnabled(active);
+        // stays enabled and focusable (buttons never disappear); greyed out and ignored without filters
         mClearButton.setAlpha(active ? 1f : 0.35f);
     }
 

@@ -99,11 +99,22 @@ class BackgroundService(
 		loadBackgrounds(setOf(splashscreenUrl))
 	}
 
+	private var svenCurrentUrls: Set<String> = emptySet()
+
 	private fun loadBackgrounds(backdropUrls: Set<String>) {
 		if (backdropUrls.isEmpty()) return clearBackgrounds()
 
 		// Re-enable backgrounds if disabled
 		_enabled.value = true
+
+		// Sven: same backdrops already shown: nothing to do. Different item: go black right away,
+		// so the previous item's backdrop never shows while the new one downloads
+		if (backdropUrls == svenCurrentUrls && _backgrounds.isNotEmpty()) return
+		svenCurrentUrls = backdropUrls
+		if (_backgrounds.isNotEmpty()) {
+			_backgrounds = emptyList()
+			update()
+		}
 
 		// Cancel current loading job
 		loadBackgroundsJob?.cancel()
@@ -122,6 +133,7 @@ class BackgroundService(
 
 	fun clearBackgrounds() {
 		loadBackgroundsJob?.cancel()
+		svenCurrentUrls = emptySet()
 
 		// Re-enable backgrounds if disabled
 		_enabled.value = true

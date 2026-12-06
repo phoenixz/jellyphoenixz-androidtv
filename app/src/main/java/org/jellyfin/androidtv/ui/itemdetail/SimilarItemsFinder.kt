@@ -3,9 +3,10 @@ package org.jellyfin.androidtv.ui.itemdetail
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -38,12 +39,24 @@ import kotlin.math.min
  * Other versions of the same title (for example a 3D copy) are left out.
  */
 object SimilarItemsFinder {
-	private const val TAG_POOL = 400
-	private const val GENRE_POOL = 600
+	private const val TAG_POOL = 300
+	private const val GENRE_POOL = 400
+	private const val CACHE_SIZE = 40
 	private const val MAX_TAGS_IN_QUERY = 40
 	private const val TOP_NEEDS_TAG = 20
 
-	private val fields = ItemRepository.itemFields + setOf(ItemFields.TAGS, ItemFields.PROVIDER_IDS)
+	// only what scoring and the poster card need: much smaller responses than the default field set
+	private val fields = setOf(
+		ItemFields.GENRES,
+		ItemFields.TAGS,
+		ItemFields.PROVIDER_IDS,
+		ItemFields.PRIMARY_IMAGE_ASPECT_RATIO,
+	)
+
+	// results per title, so going back to a title shows its similar titles instantly
+	private val cache = object : LinkedHashMap<UUID, List<BaseItemDto>>(16, 0.75f, true) {
+		override fun removeEldestEntry(eldest: MutableMap.MutableEntry<UUID, List<BaseItemDto>>?) = size > CACHE_SIZE
+	}
 
 	fun interface Loaded {
 		fun onLoaded(items: List<BaseItemDto>)
@@ -54,11 +67,18 @@ object SimilarItemsFinder {
 	/** Runs [find] in the background and hands the result to [callback] on the main thread. */
 	@JvmStatic
 	fun load(owner: LifecycleOwner, api: ApiClient, item: BaseItemDto, max: Int, callback: Loaded) {
+		synchronized(cache) { cache[item.id] }?.let { cached ->
+			callback.onLoaded(cached)
+			return
+		}
 		owner.lifecycleScope.launch {
 			runCatching {
 				withContext(Dispatchers.IO) { find(api, item, max) }
 			}.fold(
-				onSuccess = { callback.onLoaded(it) },
+				onSuccess = { result ->
+					synchronized(cache) { cache[item.id] = result }
+					callback.onLoaded(result)
+				},
 				onFailure = { error ->
 					Timber.e(error, "SimilarItems: failed for %s", item.name)
 					callback.onLoaded(emptyList())
@@ -86,35 +106,41 @@ object SimilarItemsFinder {
 			enableTotalRecordCount = false,
 		)
 
+		// both server queries run at the same time
+		val (byTags, byGenres) = coroutineScope {
+			val tagQuery = async {
+				if (tags.isEmpty()) emptyList()
+				else api.itemsApi.getItems(
+					base.copy(
+						tags = tags.take(MAX_TAGS_IN_QUERY),
+						sortBy = setOf(ItemSortBy.COMMUNITY_RATING),
+						sortOrder = setOf(SortOrder.DESCENDING),
+						limit = TAG_POOL,
+					)
+				).content.items
+			}
+			val genreQuery = async {
+				if (genres.isEmpty()) emptyList()
+				else api.itemsApi.getItems(
+					if (rating != null) base.copy(
+						genres = genres,
+						minCommunityRating = (rating - 1.5).coerceAtLeast(0.0),
+						sortBy = setOf(ItemSortBy.COMMUNITY_RATING),
+						sortOrder = setOf(SortOrder.ASCENDING),
+						limit = GENRE_POOL,
+					) else base.copy(
+						genres = genres,
+						sortBy = setOf(ItemSortBy.COMMUNITY_RATING),
+						sortOrder = setOf(SortOrder.DESCENDING),
+						limit = GENRE_POOL,
+					)
+				).content.items
+			}
+			tagQuery.await() to genreQuery.await()
+		}
 		val pool = LinkedHashMap<UUID, BaseItemDto>()
-
-		if (tags.isNotEmpty()) {
-			api.itemsApi.getItems(
-				base.copy(
-					tags = tags.take(MAX_TAGS_IN_QUERY),
-					sortBy = setOf(ItemSortBy.COMMUNITY_RATING),
-					sortOrder = setOf(SortOrder.DESCENDING),
-					limit = TAG_POOL,
-				)
-			).content.items.forEach { pool[it.id] = it }
-		}
-
-		if (genres.isNotEmpty()) {
-			api.itemsApi.getItems(
-				if (rating != null) base.copy(
-					genres = genres,
-					minCommunityRating = (rating - 1.5).coerceAtLeast(0.0),
-					sortBy = setOf(ItemSortBy.COMMUNITY_RATING),
-					sortOrder = setOf(SortOrder.ASCENDING),
-					limit = GENRE_POOL,
-				) else base.copy(
-					genres = genres,
-					sortBy = setOf(ItemSortBy.COMMUNITY_RATING),
-					sortOrder = setOf(SortOrder.DESCENDING),
-					limit = GENRE_POOL,
-				)
-			).content.items.forEach { pool[it.id] = it }
-		}
+		byTags.forEach { pool[it.id] = it }
+		byGenres.forEach { pool[it.id] = it }
 
 		Timber.i("SimilarItems: %d candidates for %s", pool.size, item.name)
 

@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillType="evenOdd" android:pathData="M36.00,82.00 L36.00,34.00 C36.00,30.70 38.70,28.00 42.00,28.00 L56.00,28.00 C66.50,28.00 75.00,36.50 75.00,47.00 C75.00,57.50 66.50,66.00 56.00,66.00 L48.00,66.00 L48.00,82.00 Z M48.00,39.00 L56.00,39.00 C60.40,39.00 64.00,42.60 64.00,47.00 C64.00,51.40 60.40,55.00 56.00,55.00 L48.00,55.00 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="36" android:startY="28" android:endX="72" android:endY="81"><item android:offset="0" android:color="@color/logo_gradient_start"/><item android:offset="1" android:color="@color/logo_gradient_stop"/></gradient></aapt:attr></path>
+    <path android:pathData="M55.50,42.80 C57.82,42.80 59.70,44.68 59.70,47.00 C59.70,49.32 57.82,51.20 55.50,51.20 C53.18,51.20 51.30,49.32 51.30,47.00 C51.30,44.68 53.18,42.80 55.50,42.80 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="36" android:startY="28" android:endX="72" android:endY="81"><item android:offset="0" android:color="@color/logo_gradient_start"/><item android:offset="1" android:color="@color/logo_gradient_stop"/></gradient></aapt:attr></path>
+</vector>

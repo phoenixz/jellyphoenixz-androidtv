@@ -97,6 +97,19 @@ fun SettingsCustomizationScreen() {
 			)
 		}
 
+		// Sven: startup intro on/off
+		item {
+			var svenIntroEnabled by rememberPreference(userPreferences, UserPreferences.svenIntroEnabled)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.lbl_sven_intro)) },
+				trailingContent = { Checkbox(checked = svenIntroEnabled) },
+				captionContent = { Text(stringResource(R.string.lbl_sven_intro_description)) },
+				onClick = { svenIntroEnabled = !svenIntroEnabled },
+				modifier = Modifier.focusKey("sven_intro_enabled")
+			)
+		}
+
 		if (leanbackChannelWorkerAvailable) item {
 			var tvProviderEnabled by rememberPreference(userPreferences, UserPreferences.tvProviderEnabled)
 

@@ -95,6 +95,14 @@ class StartupActivity : FragmentActivity() {
 		binding.screensaver.isVisible = false
 		setContentView(binding.root)
 
+		// Sven: JellyPhoenixz intro, only on a fresh start from the launcher
+		IntroOverlay.maybePlay(
+			activity = this,
+			root = binding.root as android.view.ViewGroup,
+			enabled = savedInstanceState == null && intent.action == Intent.ACTION_MAIN &&
+				org.koin.java.KoinJavaComponent.get<org.jellyfin.androidtv.preference.UserPreferences>(org.jellyfin.androidtv.preference.UserPreferences::class.java)[org.jellyfin.androidtv.preference.UserPreferences.svenIntroEnabled],
+		)
+
 		if (!intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false)) showSplash()
 
 		// Ensure basic permissions
@@ -184,7 +192,10 @@ class StartupActivity : FragmentActivity() {
 		// Clear navigation history
 		intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_TASK_ON_HOME)
 		Timber.i("Opening next activity $intent")
+		IntroOverlay.awaitDone() // Sven: let the intro finish first
 		startActivity(intent)
+		@Suppress("DEPRECATION")
+		overridePendingTransition(R.anim.sven_fade_in_200, R.anim.sven_hold_200) // Sven: home screen fades in
 		finishAfterTransition()
 	}
 
